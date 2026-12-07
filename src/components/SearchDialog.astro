@@ -13,7 +13,7 @@ import { uiAttrs } from "../lib/ui-language";
     <h2 id="search-dialog-title"><UiText zh="搜索博客" en="Search the garden" /></h2>
     <button type="button" class="search-dialog__close" {...uiAttrs({ "aria-label": { zh: "关闭搜索", en: "Close search" } })}><UiText zh="关闭" en="Close" /></button>
   </div>
-  <SearchInterface />
+  <SearchInterface id="dialog-search" />
   <p class="search-dialog__footer"><a href="/search/"><UiText zh="打开完整搜索页" en="Open the full search page" /></a></p>
 </dialog>
 
@@ -37,7 +37,13 @@ import { uiAttrs } from "../lib/ui-language";
   openButtons.forEach((button) => button.addEventListener("click", () => openSearch(button)));
   closeButton?.addEventListener("click", () => dialog?.close());
   dialog?.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
+    if (event.target !== dialog || event.detail === 0) return;
+    const rect = dialog.getBoundingClientRect();
+    const clickedOutside = event.clientX < rect.left
+      || event.clientX > rect.right
+      || event.clientY < rect.top
+      || event.clientY > rect.bottom;
+    if (clickedOutside) dialog.close();
   });
   dialog?.addEventListener("close", () => {
     openButtons.forEach((button) => button.setAttribute("aria-expanded", "false"));
@@ -64,10 +70,11 @@ import { uiAttrs } from "../lib/ui-language";
 
   document.addEventListener("keydown", (event) => {
     const target = event.target as HTMLElement | null;
-    const isTyping = target?.matches("input, textarea, select, [contenteditable='true']");
+    const isTyping = Boolean(target?.isContentEditable || target?.matches("input, textarea, select"));
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
-      openSearch();
+      if (dialog?.open) dialog.close();
+      else openSearch();
     } else if (event.key === "/" && !isTyping && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
       openSearch();

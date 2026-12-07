@@ -26,7 +26,7 @@ const {
   description = "一个安静记录笔记、实验、项目和随笔的数字花园。",
   descriptionEn = Astro.props.description === undefined ? "A quiet digital garden for notes, experiments, projects, and essays." : description,
   canonicalPath = Astro.url.pathname,
-  imagePath = "/og.png",
+  imagePath = "/og.jpg",
   type = "website",
   publishedAt,
   updatedAt,
@@ -42,7 +42,7 @@ const structuredData = type === "article"
       "@type": "Article",
       headline: title,
       description,
-      datePublished: publishedAt?.toISOString(),
+      datePublished: (publishedAt ?? updatedAt)?.toISOString(),
       dateModified: updatedAt?.toISOString(),
       mainEntityOfPage: canonical.toString(),
       image: socialImage.toString(),
@@ -66,10 +66,10 @@ const structuredData = type === "article"
 ---
 
 <!doctype html>
-<html lang="zh-CN" data-ui-language="zh-CN" data-theme="light" data-theme-preference="system">
+<html lang="zh-CN" data-ui-language="zh-CN" data-theme-preference="system">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="preload" href={wenkaiFont.url} as="font" type="font/woff2" crossorigin="anonymous" />
     <!-- Declare navigation participation before external styles load. -->
     <style is:inline>
@@ -82,6 +82,7 @@ const structuredData = type === "article"
     <meta name="description" {...uiAttrs({ content: { zh: description, en: descriptionEn } })} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={canonical} />
+    <link rel="alternate" type="application/rss+xml" title="y4ho0's Garden" href="/rss.xml" />
     <meta property="og:site_name" content="y4ho0's Garden" />
     <meta property="og:title" {...uiAttrs({ content: { zh: pageTitle, en: pageTitleEn } })} />
     <meta property="og:description" {...uiAttrs({ content: { zh: description, en: descriptionEn } })} />

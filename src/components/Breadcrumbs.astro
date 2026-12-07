@@ -25,7 +25,7 @@ const breadcrumbData = {
 };
 ---
 
-<nav class="breadcrumbs" {...uiAttrs({ "aria-label": { zh: "面包屑导航", en: "Breadcrumb" } })}>
+<nav class="breadcrumbs" data-pagefind-ignore="all" {...uiAttrs({ "aria-label": { zh: "面包屑导航", en: "Breadcrumb" } })}>
   <ol>
     {items.map((item, index) => (
       <li>

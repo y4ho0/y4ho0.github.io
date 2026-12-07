@@ -4,10 +4,10 @@ import { uiAttrs } from "../lib/ui-language";
 
 interface Props {
   autofocus?: boolean;
+  id?: string;
 }
 
-const { autofocus = false } = Astro.props;
-const id = `garden-search-${Math.random().toString(36).slice(2)}`;
+const { autofocus = false, id = "garden-search" } = Astro.props;
 ---
 
 <section class="search-interface" data-pagefind-search>
@@ -44,6 +44,25 @@ const id = `garden-search-${Math.random().toString(36).slice(2)}`;
     return pagefindPromise;
   };
 
+  function appendSafeExcerpt(container: HTMLElement, excerptHtml: string) {
+    const template = document.createElement("template");
+    template.innerHTML = excerptHtml;
+    const appendSafeNodes = (source: Node, target: Node) => {
+      source.childNodes.forEach((child) => {
+        if (child.nodeType === Node.TEXT_NODE) {
+          target.appendChild(document.createTextNode(child.textContent ?? ""));
+        } else if (child.nodeType === Node.ELEMENT_NODE && (child as Element).tagName === "MARK") {
+          const mark = document.createElement("mark");
+          mark.textContent = child.textContent ?? "";
+          target.appendChild(mark);
+        } else if (child.hasChildNodes()) {
+          appendSafeNodes(child, target);
+        }
+      });
+    };
+    appendSafeNodes(template.content, container);
+  }
+
   document.querySelectorAll<HTMLElement>("[data-pagefind-search]").forEach((root) => {
     if (root.dataset.searchReady === "true") return;
     root.dataset.searchReady = "true";
@@ -51,40 +70,53 @@ const id = `garden-search-${Math.random().toString(36).slice(2)}`;
     const status = root.querySelector<HTMLElement>("[data-search-status]");
     const list = root.querySelector<HTMLOListElement>("[data-search-results]");
     let searchVersion = 0;
+    let debounceTimer = 0;
 
-    input?.addEventListener("input", async () => {
+    input?.addEventListener("input", () => {
       const query = input.value.trim();
       const version = ++searchVersion;
+      window.clearTimeout(debounceTimer);
       if (!list || !status) return;
       list.replaceChildren();
+      if (query.length === 0) {
+        setUiMessage(status, "使用搜索时才会加载索引。", "Search loads only when you use it.");
+        return;
+      }
       if (query.length < 2) {
         setUiMessage(status, "请输入至少两个字符。", "Enter at least two characters.");
         return;
       }
 
       setUiMessage(status, "正在搜索…", "Searching…");
-      try {
-        const pagefind = await loadPagefind();
-        const response = await pagefind.search(searchQuery(query));
-        const data = await Promise.all(response.results.slice(0, 12).map((result) => result.data()));
-        if (version !== searchVersion) return;
-        for (const item of data) {
-          const row = document.createElement("li");
-          const link = document.createElement("a");
-          const title = document.createElement("strong");
-          const excerpt = document.createElement("span");
-          link.href = item.url;
-          title.textContent = item.meta.title || item.url;
-          excerpt.textContent = item.meta.description || item.excerpt.replace(/<[^>]+>/g, " ");
-          link.append(title, excerpt);
-          row.append(link);
-          list.append(row);
+      debounceTimer = window.setTimeout(async () => {
+        try {
+          const pagefind = await loadPagefind();
+          if (version !== searchVersion) return;
+          const response = await pagefind.search(searchQuery(query));
+          const data = await Promise.all(response.results.slice(0, 12).map((result) => result.data()));
+          if (version !== searchVersion) return;
+          list.replaceChildren();
+          for (const item of data) {
+            const row = document.createElement("li");
+            const link = document.createElement("a");
+            const title = document.createElement("strong");
+            const excerpt = document.createElement("span");
+            link.href = item.url;
+            title.textContent = item.meta.title || item.url;
+            if (item.meta.description) excerpt.textContent = item.meta.description;
+            else appendSafeExcerpt(excerpt, item.excerpt ?? "");
+            link.append(title, excerpt);
+            row.append(link);
+            list.append(row);
+          }
+          if (data.length === 0) setUiMessage(status, "没有找到匹配的公开内容。", "No public content matched.");
+          else setUiMessage(status, `${data.length} 条结果。`, `${data.length} result${data.length === 1 ? "" : "s"}.`);
+        } catch {
+          if (version !== searchVersion) return;
+          list.replaceChildren();
+          setUiMessage(status, "当前预览暂时无法搜索。正式站点会在页面构建后生成索引。", "Search is unavailable in this preview. The published site builds its index after the pages.");
         }
-        if (data.length === 0) setUiMessage(status, "没有找到匹配的公开内容。", "No public content matched.");
-        else setUiMessage(status, `${data.length} 条结果。`, `${data.length} result${data.length === 1 ? "" : "s"}.`);
-      } catch {
-        setUiMessage(status, "当前预览暂时无法搜索。正式站点会在页面构建后生成索引。", "Search is unavailable in this preview. The published site builds its index after the pages.");
-      }
+      }, 120);
     });
   });
 </script>

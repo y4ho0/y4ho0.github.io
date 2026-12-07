@@ -95,6 +95,10 @@
   user-select: none;
 }
 
+:root[data-ui-language="en"] .prose .term-note__panel::after {
+  content: "Glossary note";
+}
+
 .prose .term-note[data-side="right"] .term-note__panel { left: auto; right: 0; }
 .prose .term-note[data-placement="top"] .term-note__panel {
   top: auto;

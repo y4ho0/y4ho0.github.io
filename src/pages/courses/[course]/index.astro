@@ -3,7 +3,14 @@ import { render } from "astro:content";
 import ArticleLayout from "../../../layouts/ArticleLayout.astro";
 import ContentCard from "../../../components/ContentCard.astro";
 import UiText from "../../../components/UiText.astro";
-import { getPublishedCourses, getPublishedLabs, getPublishedNotes, getPublishedProjects } from "../../../lib/content";
+import {
+  byUpdatedDate,
+  getPublishedCourses,
+  getPublishedLabs,
+  getPublishedNotes,
+  getPublishedProjects,
+  resolveRelated,
+} from "../../../lib/content";
 
 export async function getStaticPaths() {
   const entries = await getPublishedCourses();
@@ -12,11 +19,18 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 const { Content, headings } = await render(entry);
-const [notes, labs, projects] = await Promise.all([getPublishedNotes(), getPublishedLabs(), getPublishedProjects()]);
-const children = [...notes, ...labs, ...projects].filter((item) => item.data.course?.id === entry.id);
+const [notes, labs, projects, related] = await Promise.all([
+  getPublishedNotes(),
+  getPublishedLabs(),
+  getPublishedProjects(),
+  resolveRelated(entry),
+]);
+const children = byUpdatedDate(
+  [...notes, ...labs, ...projects].filter((item) => item.data.course?.id === entry.id),
+);
 ---
 
-<ArticleLayout entry={entry} breadcrumbs={[{ label: "首页", labelEn: "Home", href: "/" }, { label: "课程", labelEn: "Courses", href: "/courses/" }, { label: entry.data.title }]} headings={headings}>
+<ArticleLayout entry={entry} breadcrumbs={[{ label: "首页", labelEn: "Home", href: "/" }, { label: "课程", labelEn: "Courses", href: "/courses/" }, { label: entry.data.title }]} related={related} headings={headings}>
   <Content />
-  {children.length > 0 && <section slot="after" class="course-contents"><h2><UiText zh="课程内容" en="Contents" /></h2><div class="content-grid">{children.map((item) => <ContentCard entry={item} />)}</div></section>}
+  {children.length > 0 && <section slot="after" class="course-contents"><h2><UiText zh="课程内容" en="Contents" /></h2><div class="content-grid">{children.map((item) => <ContentCard entry={item} headingLevel="h3" />)}</div></section>}
 </ArticleLayout>

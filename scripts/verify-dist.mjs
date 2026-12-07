@@ -32,7 +32,8 @@ for (const required of [
   "data/daily-quote.json",
   "favicon-32.png",
   "apple-touch-icon.png",
-  "og.png",
+  "duck-resting.webp",
+  "og.jpg",
 ]) {
   try {
     await access(path.join(dist, required));
@@ -145,14 +146,44 @@ function contrast(foreground, background) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
+const tokensCss = await readFile(path.resolve("src/styles/tokens.css"), "utf8");
+
+function parseThemeTokens(selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const blockMatch = tokensCss.match(new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\}`, "u"));
+  if (!blockMatch) return {};
+  const raw = {};
+  for (const [, name, value] of blockMatch[1].matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/gu)) {
+    raw[name] = value.trim();
+  }
+  const resolveToken = (name, depth = 0) => {
+    const value = raw[name];
+    if (!value || depth > 5) return value;
+    const ref = value.match(/^var\((--[a-z0-9-]+)\)$/u);
+    return ref ? resolveToken(ref[1], depth + 1) : value;
+  };
+  return Object.fromEntries(Object.keys(raw).map((name) => [name, resolveToken(name)]));
+}
+
+const lightTokens = parseThemeTokens(":root");
+const darkTokens = parseThemeTokens(':root[data-theme="dark"]');
+
 for (const [label, foreground, background] of [
-  ["light text", "#20231f", "#f4f0e6"],
-  ["light muted text", "#696f66", "#f4f0e6"],
-  ["light action", "#596853", "#f4f0e6"],
-  ["dark text", "#eae6dc", "#111318"],
-  ["dark muted text", "#969d98", "#111318"],
-  ["dark action", "#91a58a", "#111318"],
+  ["light text", lightTokens["--color-text"], lightTokens["--color-background"]],
+  ["light muted text", lightTokens["--color-muted-readable"], lightTokens["--color-background"]],
+  ["light action", lightTokens["--color-action"], lightTokens["--color-background"]],
+  ["light secondary text on surface", lightTokens["--color-secondary-text"], lightTokens["--color-surface"]],
+  ["light action on raised surface", lightTokens["--color-action"], lightTokens["--color-surface-raised"]],
+  ["dark text", darkTokens["--color-text"], darkTokens["--color-background"]],
+  ["dark muted text", darkTokens["--color-muted-readable"], darkTokens["--color-background"]],
+  ["dark action", darkTokens["--color-action"], darkTokens["--color-background"]],
+  ["dark secondary text on surface", darkTokens["--color-secondary-text"], darkTokens["--color-surface"]],
+  ["dark action on raised surface", darkTokens["--color-action"], darkTokens["--color-surface-raised"]],
 ]) {
+  if (!foreground || !background || !/^#[0-9a-f]{6}$/iu.test(foreground) || !/^#[0-9a-f]{6}$/iu.test(background)) {
+    errors.push(`${label} has missing or non-hex token value (${foreground} on ${background})`);
+    continue;
+  }
   const ratio = contrast(foreground, background);
   if (ratio < 4.5) errors.push(`${label} contrast is ${ratio.toFixed(2)}:1`);
 }

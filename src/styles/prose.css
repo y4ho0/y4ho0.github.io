@@ -36,7 +36,7 @@
 .prose h3 { margin: 2.5rem 0 0.8rem; font-size: 1.45rem; }
 .prose h4 { margin: 2rem 0 0.7rem; font-size: 1.16rem; }
 
-.prose :is(p, ul, ol, blockquote, pre, table, figure, .katex-display, .content-block) {
+.prose :is(p, ul, ol, blockquote, pre, .code-block, table, figure, .katex-display, .content-block) {
   margin-block: 1.25rem;
 }
 
@@ -54,7 +54,7 @@
   padding: 0.25rem 0 0.25rem var(--space-5);
   border-left: 3px solid var(--color-primary);
   color: var(--color-muted-readable);
-  font-style: italic;
+  font-style: normal;
 }
 
 .prose :not(pre) > code,
@@ -98,21 +98,38 @@
   background: var(--color-code-surface) !important;
 }
 
+.code-block {
+  position: relative;
+}
+
+.code-block > pre {
+  margin-block: 0;
+  padding-right: 5rem;
+}
+
 .prose pre code { display: block; min-width: max-content; }
 
 .code-copy {
-  position: sticky;
-  right: 0;
-  float: right;
-  min-height: 2.75rem;
-  margin: -0.75rem -0.75rem 0.4rem 0.75rem;
-  padding-inline: 0.6rem;
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  z-index: 2;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.65rem;
   border: 1px solid var(--color-border);
   border-radius: 999px;
-  background: var(--color-surface);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
   color: var(--color-muted-readable);
   cursor: pointer;
   font: 0.875rem var(--font-body);
+  backdrop-filter: blur(6px);
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.code-copy:hover,
+.code-copy:focus-visible {
+  border-color: var(--color-action);
+  color: var(--color-text);
 }
 
 .reading-progress {
@@ -197,6 +214,17 @@
   background: color-mix(in srgb, var(--color-surface) 92%, var(--color-secondary));
 }
 
+.content-block--definition {
+  border-left-color: var(--color-dust-blue);
+  background: color-mix(in srgb, var(--color-surface) 92%, var(--color-dust-blue));
+}
+
+.content-block--remark,
+.content-block--example {
+  border-left-color: var(--color-soft-violet);
+  background: color-mix(in srgb, var(--color-surface) 92%, var(--color-soft-violet));
+}
+
 .content-block__label {
   margin: 0 0 var(--space-3) !important;
   color: var(--color-action);
@@ -220,7 +248,8 @@
 
 @media (max-width: 48rem) {
   .heading-anchor {
-    right: 0.15rem;
-    left: auto;
+    position: static;
+    margin-left: 0.35em;
+    opacity: 0.65;
   }
 }

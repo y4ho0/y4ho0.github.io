@@ -35,9 +35,24 @@ export function selectCategory(date) {
 
 function decodeEntities(value) {
   return value
+    .replace(/&#x([0-9a-f]+);/giu, (match, hex) => {
+      const codePoint = Number.parseInt(hex, 16);
+      return Number.isFinite(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : match;
+    })
+    .replace(/&#(\d+);/gu, (match, decimal) => {
+      const codePoint = Number.parseInt(decimal, 10);
+      return Number.isFinite(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : match;
+    })
     .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
     .replaceAll("&apos;", "'")
+    .replaceAll("&lsquo;", "‘")
+    .replaceAll("&rsquo;", "’")
+    .replaceAll("&ldquo;", "“")
+    .replaceAll("&rdquo;", "”")
+    .replaceAll("&mdash;", "—")
+    .replaceAll("&ndash;", "–")
+    .replaceAll("&hellip;", "…")
+    .replaceAll("&nbsp;", " ")
     .replaceAll("&amp;", "&")
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">");
@@ -220,8 +235,16 @@ async function fetchQuotable(fetchImpl) {
 }
 
 async function fetchQuotableTechnical(fetchImpl) {
-  const quote = await fetchQuotable(fetchImpl);
-  return { ...quote, providerUrl: quote.providerUrl };
+  const data = await fetchJson(fetchImpl, "https://api.quotable.io/quotes/random?limit=1&maxLength=220&tags=science|technology|wisdom");
+  const quote = Array.isArray(data) ? data[0] : data?.results?.[0] ?? data;
+  return {
+    text: quote?.content,
+    author: quote?.author,
+    source: null,
+    language: "en",
+    provider: "Quotable",
+    providerUrl: quote?._id ? `https://quotable.io/quotes/${quote._id}` : "https://quotable.io/",
+  };
 }
 
 async function fetchZenQuotes(fetchImpl) {

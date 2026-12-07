@@ -47,7 +47,15 @@ const links = [
   });
   closeButton?.addEventListener("click", () => dialog?.close());
   dialog?.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
+    if (event.target === dialog && event.detail !== 0) {
+      const rect = dialog.getBoundingClientRect();
+      const clickedOutside = event.clientX < rect.left
+        || event.clientX > rect.right
+        || event.clientY < rect.top
+        || event.clientY > rect.bottom;
+      if (clickedOutside) dialog.close();
+      return;
+    }
     const link = (event.target as Element | null)?.closest<HTMLAnchorElement>("a[href]");
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (link.hasAttribute("download") || (link.target && link.target !== "_self")) return;

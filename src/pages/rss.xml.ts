@@ -25,6 +25,6 @@ export const GET: APIRoute = async (context) => {
       link: entryRoute(entry),
       categories: entry.data.tags,
     })),
-    customData: "<language>en</language>",
+    customData: "<language>zh-CN</language>",
   });
 };

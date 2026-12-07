@@ -168,3 +168,15 @@ test("rejects a recent duplicate and retries", async () => {
   assert.equal(quote.status, "fresh");
   assert.equal(quote.text, "A new verified thought.");
 });
+
+test("decodes numeric and typographic HTML entities", async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls === 1) return response({}, 404);
+    return response([{ content: "Don&#8217;t panic &mdash; stay &ldquo;curious&rdquo;.", author: "A. Writer", _id: "entities" }]);
+  };
+  const quote = await resolveDailyQuote({ now, onlineUrl, fetchImpl });
+  assert.equal(quote.status, "fresh");
+  assert.equal(quote.text, "Don’t panic — stay “curious”.");
+});

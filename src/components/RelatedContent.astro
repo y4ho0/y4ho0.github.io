@@ -11,10 +11,10 @@ const { entries } = Astro.props;
 ---
 
 {entries.length > 0 && (
-  <aside class="related-content" aria-labelledby="related-heading">
+  <aside class="related-content" aria-labelledby="related-heading" data-pagefind-ignore="all">
     <h2 id="related-heading"><UiText zh="相关阅读" en="Related" /></h2>
     <div class="content-grid content-grid--compact">
-      {entries.map((entry) => <ContentCard entry={entry} />)}
+      {entries.map((entry) => <ContentCard entry={entry} headingLevel="h3" />)}
     </div>
   </aside>
 )}

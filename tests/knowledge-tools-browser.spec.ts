@@ -106,7 +106,7 @@ test("article reader pins a note while selecting, then closes outside or on Esca
 
   // Inject a known-good rendered fixture into an existing article. The
   // article's delegated listeners and real production CSS are already loaded.
-  await page.locator(".prose[data-pagefind-body]").evaluate(prose => {
+  await page.locator(".article-shell .prose").evaluate(prose => {
     const paragraph = document.createElement("p");
     paragraph.innerHTML = '<span class="term-note"><span class="term-note__trigger" tabindex="0" role="button" aria-expanded="false">RPC</span><span class="term-note__panel" role="note">Remote Procedure Call，远程过程调用。允许进程通过网络请求其他服务。</span></span>';
     prose.prepend(paragraph);

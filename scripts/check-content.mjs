@@ -47,11 +47,18 @@ for (const [collection, group] of entries) {
     if (id.includes("/")) errors.push(`${collection}/${id}: nested IDs are not supported`);
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(id)) errors.push(`${collection}/${id}: use a lowercase kebab-case ID`);
     if (collection === "projects" && !data.course) errors.push(`${collection}/${id}: a course reference is required`);
-    if (["notes", "labs", "projects"].includes(collection) && data.course && !has("courses", data.course)) {
-      errors.push(`${collection}/${id}: missing course ${data.course}`);
+    if (["notes", "labs", "projects"].includes(collection) && data.course) {
+      const parentCourse = entries.get("courses")?.get(data.course);
+      if (!parentCourse) {
+        errors.push(`${collection}/${id}: missing course ${data.course}`);
+      } else if (!data.draft && parentCourse.draft) {
+        errors.push(`${collection}/${id}: published entry cannot belong to draft course ${data.course}`);
+      }
     }
     for (const relation of data.related ?? []) {
-      if (!collections.includes(relation.collection) || !has(relation.collection, relation.entry)) {
+      if (relation.collection === collection && relation.entry === id) {
+        errors.push(`${collection}/${id}: cannot reference itself in related`);
+      } else if (!collections.includes(relation.collection) || !has(relation.collection, relation.entry)) {
         errors.push(`${collection}/${id}: invalid related reference ${relation.collection}/${relation.entry}`);
       }
     }

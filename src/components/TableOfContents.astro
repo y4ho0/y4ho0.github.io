@@ -16,7 +16,7 @@ const visible = Astro.props.headings.filter((heading) => heading.depth === 2 || 
 ---
 
 {visible.length > 1 && (
-  <nav class="table-of-contents" {...uiAttrs({ "aria-label": { zh: "本文目录", en: "On this page" } })}>
+  <nav class="table-of-contents" data-pagefind-ignore="all" {...uiAttrs({ "aria-label": { zh: "本文目录", en: "On this page" } })}>
     <p><UiText zh="本文目录" en="On this page" /></p>
     <ol>
       {visible.map((heading) => (

@@ -93,6 +93,7 @@ const globeLabelZh = locations.length > 0
     let previousX = 0;
     let previousY = 0;
     let cleanedUp = false;
+    let inViewport = true;
 
     function themePalette(): GlobePalette {
       const dark = document.documentElement.dataset.theme === "dark";
@@ -115,12 +116,17 @@ const globeLabelZh = locations.length > 0
           };
     }
 
+    let currentPalette = themePalette();
+
     function measure() {
       const bounds = root.getBoundingClientRect();
       size = Math.max(1, Math.floor(Math.min(bounds.width, bounds.height || bounds.width)));
     }
 
-    function render(time: number) {
+    function render(
+      time: number,
+      { resized = false, paletteChanged = false }: { resized?: boolean; paletteChanged?: boolean } = {},
+    ) {
       if (!globe || cleanedUp) return;
       const elapsed = Math.min(40, Math.max(0, time - lastFrameTime));
       lastFrameTime = time;
@@ -130,35 +136,44 @@ const globeLabelZh = locations.length > 0
         autoVelocity += (targetVelocity - autoVelocity) * smoothing;
         phi += autoVelocity * elapsed;
       }
-      const palette = themePalette();
-      globe.update({
-        phi,
-        theta,
-        width: size,
-        height: size,
-        dark: palette.dark,
-        baseColor: palette.baseColor,
-        glowColor: palette.glowColor,
-        markerColor: palette.markerColor,
-        mapBrightness: palette.mapBrightness,
-        mapBaseBrightness: palette.mapBaseBrightness,
-      });
-      root.dataset.globePhi = phi.toFixed(3);
+
+      const update: Partial<COBEOptions> = { phi, theta };
+      if (resized) {
+        update.width = size;
+        update.height = size;
+      }
+      if (paletteChanged) {
+        update.dark = currentPalette.dark;
+        update.baseColor = currentPalette.baseColor;
+        update.glowColor = currentPalette.glowColor;
+        update.markerColor = currentPalette.markerColor;
+        update.mapBrightness = currentPalette.mapBrightness;
+        update.mapBaseBrightness = currentPalette.mapBaseBrightness;
+      }
+      globe.update(update);
     }
 
     function loop(time: number) {
-      if (document.hidden || reducedMotion.matches || cleanedUp) return;
+      if (document.hidden || !inViewport || reducedMotion.matches || cleanedUp) {
+        animationFrame = 0;
+        return;
+      }
       render(time);
       animationFrame = window.requestAnimationFrame(loop);
     }
 
     function start() {
       window.cancelAnimationFrame(animationFrame);
+      animationFrame = 0;
       if (!globe || document.hidden || cleanedUp) return;
       lastFrameTime = performance.now();
       if (reducedMotion.matches) {
         root.dataset.globeState = "static";
         render(lastFrameTime);
+        return;
+      }
+      if (!inViewport) {
+        root.dataset.globeState = "paused";
         return;
       }
       root.dataset.globeState = "running";
@@ -168,21 +183,21 @@ const globeLabelZh = locations.length > 0
     function initialize() {
       if (globe || cleanedUp) return;
       measure();
-      const palette = themePalette();
+      currentPalette = themePalette();
       const options: COBEOptions = {
         width: size,
         height: size,
         devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
         phi,
         theta,
-        dark: palette.dark,
+        dark: currentPalette.dark,
         diffuse: 1.08,
         mapSamples: 10000,
-        mapBrightness: palette.mapBrightness,
-        mapBaseBrightness: palette.mapBaseBrightness,
-        baseColor: palette.baseColor,
-        markerColor: palette.markerColor,
-        glowColor: palette.glowColor,
+        mapBrightness: currentPalette.mapBrightness,
+        mapBaseBrightness: currentPalette.mapBaseBrightness,
+        baseColor: currentPalette.baseColor,
+        markerColor: currentPalette.markerColor,
+        glowColor: currentPalette.glowColor,
         markers,
         markerElevation: 0.025,
         scale: 0.96,
@@ -256,6 +271,7 @@ const globeLabelZh = locations.length > 0
     function onVisibilityChange() {
       if (document.hidden) {
         window.cancelAnimationFrame(animationFrame);
+        animationFrame = 0;
         root.dataset.globeState = "paused";
       } else {
         start();
@@ -280,6 +296,7 @@ const globeLabelZh = locations.length > 0
       // A bfcache restore reuses this document and does not run its scripts again.
       // Keep the WebGL instance and interaction state; only pause animation.
       window.cancelAnimationFrame(animationFrame);
+      animationFrame = 0;
       root.dataset.globeState = "paused";
     }
 
@@ -291,16 +308,35 @@ const globeLabelZh = locations.length > 0
       const previousSize = size;
       measure();
       if (!globe) initialize();
-      else if (size !== previousSize) render(performance.now());
+      else if (size !== previousSize) render(performance.now(), { resized: true });
     });
-    const themeObserver = new MutationObserver(() => render(performance.now()));
+    const themeObserver = new MutationObserver(() => {
+      currentPalette = themePalette();
+      render(performance.now(), { paletteChanged: true });
+    });
+    const viewportObserver = typeof window.IntersectionObserver === "function"
+      ? new IntersectionObserver((entries) => {
+          const nextInViewport = Boolean(entries[0]?.isIntersecting);
+          if (nextInViewport === inViewport) return;
+          inViewport = nextInViewport;
+          if (inViewport) {
+            start();
+          } else {
+            window.cancelAnimationFrame(animationFrame);
+            animationFrame = 0;
+            if (!reducedMotion.matches) root.dataset.globeState = "paused";
+          }
+        }, { rootMargin: "100px 0px" })
+      : null;
 
     function cleanup() {
       if (cleanedUp) return;
       cleanedUp = true;
       window.cancelAnimationFrame(animationFrame);
+      animationFrame = 0;
       resizeObserver.disconnect();
       themeObserver.disconnect();
+      viewportObserver?.disconnect();
       reducedMotion.removeEventListener("change", onMotionChange);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("load", onLoad);
@@ -319,6 +355,7 @@ const globeLabelZh = locations.length > 0
 
     resizeObserver.observe(root);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    viewportObserver?.observe(root);
     reducedMotion.addEventListener("change", onMotionChange);
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("load", onLoad, { once: true });

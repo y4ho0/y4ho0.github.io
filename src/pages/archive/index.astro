@@ -34,6 +34,7 @@ function courseId(entry: AnyContentEntry) {
           {tags.length > 0 && <label><UiText zh="标签" en="Tag" /><select name="tag"><option value="" {...uiAttrs({ label: { zh: "全部标签", en: "All tags" } })}>全部标签</option>{tags.map((tag) => <option value={tag}>{tag}</option>)}</select></label>}
           {courseOptions.length > 0 && <label><UiText zh="课程" en="Course" /><select name="course"><option value="" {...uiAttrs({ label: { zh: "全部课程", en: "All courses" } })}>全部课程</option>{courseOptions.map((course) => <option value={course.id}>{course.title}</option>)}</select></label>}
           {years.length > 0 && <label><UiText zh="年份" en="Year" /><select name="year"><option value="" {...uiAttrs({ label: { zh: "全部年份", en: "All years" } })}>全部年份</option>{years.map((year) => <option value={String(year)}>{year}</option>)}</select></label>}
+          <button class="archive-filters__reset" type="reset" data-filter-reset hidden><UiText zh="重置" en="Reset" /></button>
         </form>
         <div class="content-grid" data-archive-grid>{entries.map((entry) => <div data-type={entry.collection} data-status={entry.data.status} data-tags={JSON.stringify(entry.data.tags)} data-course={courseId(entry)} data-year={String((entry.data.publishedAt ?? entry.data.updatedAt).getFullYear())}><ContentCard entry={entry} /></div>)}</div>
         <p class="empty-state" data-filter-empty hidden><UiText zh="没有符合当前筛选条件的内容。" en="No entries match these filters." /></p>
@@ -44,13 +45,18 @@ function courseId(entry: AnyContentEntry) {
     const form = document.querySelector<HTMLFormElement>(".archive-filters");
     const items = Array.from(document.querySelectorAll<HTMLElement>("[data-archive-grid] > [data-type]"));
     const empty = document.querySelector<HTMLElement>("[data-filter-empty]");
-    form?.addEventListener("change", () => {
+    const resetButton = document.querySelector<HTMLButtonElement>("[data-filter-reset]");
+    const filterNames = ["type", "status", "tag", "course", "year"] as const;
+
+    function applyFilters(syncUrl = true) {
+      if (!form) return;
       const data = new FormData(form);
       const type = String(data.get("type") ?? "");
       const status = String(data.get("status") ?? "");
       const tag = String(data.get("tag") ?? "");
       const course = String(data.get("course") ?? "");
       const year = String(data.get("year") ?? "");
+      const active = Boolean(type || status || tag || course || year);
       let visible = 0;
       items.forEach((item) => {
         const itemTags = JSON.parse(item.dataset.tags ?? "[]") as string[];
@@ -63,6 +69,34 @@ function courseId(entry: AnyContentEntry) {
         if (show) visible += 1;
       });
       if (empty) empty.hidden = visible !== 0;
-    });
+      if (resetButton) resetButton.hidden = !active;
+      if (syncUrl) {
+        const next = new URL(window.location.href);
+        filterNames.forEach((name) => {
+          const value = String(data.get(name) ?? "");
+          if (value) next.searchParams.set(name, value);
+          else next.searchParams.delete(name);
+        });
+        window.history.replaceState(null, "", next);
+      }
+    }
+
+    if (form) {
+      const params = new URLSearchParams(window.location.search);
+      filterNames.forEach((name) => {
+        const value = params.get(name);
+        const select = form.elements.namedItem(name);
+        if (value && select instanceof HTMLSelectElement) {
+          if (Array.from(select.options).some((option) => option.value === value)) {
+            select.value = value;
+          }
+        }
+      });
+      form.addEventListener("change", () => applyFilters(true));
+      form.addEventListener("reset", () => {
+        window.requestAnimationFrame(() => applyFilters(true));
+      });
+      applyFilters(false);
+    }
   </script>
 </BaseLayout>

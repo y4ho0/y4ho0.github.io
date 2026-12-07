@@ -25,29 +25,39 @@ const statusLabels = { seedling: { zh: "萌芽", en: "Seedling" }, growing: { zh
 
 <BaseLayout title={entry.data.title} description={entry.data.description} canonicalPath={Astro.url.pathname} type="article" publishedAt={publishedAt} updatedAt={entry.data.updatedAt}>
   <div class="reading-progress" aria-hidden="true"><span></span></div>
-  <article class="article-shell">
+  <article class="article-shell" data-pagefind-body>
     <span data-filter-value={collectionLabel(entry.collection)} data-pagefind-filter="type[data-filter-value]" data-pagefind-ignore></span>
     {entry.data.tags.map((tag) => <span data-filter-value={tag} data-pagefind-filter="tag[data-filter-value]" data-pagefind-ignore></span>)}
     {"course" in entry.data && entry.data.course && <span data-filter-value={entry.data.course.id} data-pagefind-filter="course[data-filter-value]" data-pagefind-ignore></span>}
     <Breadcrumbs items={breadcrumbs} />
     <header class="article-header">
-      <p class="eyebrow"><UiText zh={collectionZh[entry.collection]} en={collectionLabel(entry.collection)} /></p>
+      <p class="eyebrow" data-pagefind-ignore="all"><UiText zh={collectionZh[entry.collection]} en={collectionLabel(entry.collection)} /></p>
       <h1 data-pagefind-meta="title">{entry.data.title}</h1>
       <p data-pagefind-meta="description">{entry.data.description}</p>
-      <dl class="article-meta">
+      <dl class="article-meta" data-pagefind-ignore="all">
         <div><dt><UiText zh="成长状态" en="Status" /></dt><dd><UiText {...statusLabels[entry.data.status]} /></dd></div>
         {publishedAt && <div><dt><UiText zh="发布于" en="Published" /></dt><dd><time datetime={publishedAt.toISOString()} data-ui-date={publishedAt.toISOString()}>{publishedAt.toLocaleDateString("zh-CN", { timeZone: "UTC" })}</time></dd></div>}
         <div><dt><UiText zh="更新于" en="Updated" /></dt><dd><time datetime={entry.data.updatedAt.toISOString()} data-ui-date={entry.data.updatedAt.toISOString()}>{entry.data.updatedAt.toLocaleDateString("zh-CN", { timeZone: "UTC" })}</time></dd></div>
       </dl>
-      {entry.data.tags.length > 0 && <ul class="tag-list" {...uiAttrs({ "aria-label": { zh: "标签", en: "Tags" } })}>{entry.data.tags.map((tag) => <li>{tag}</li>)}</ul>}
+      {entry.data.tags.length > 0 && (
+        <ul class="tag-list" data-pagefind-ignore="all" {...uiAttrs({ "aria-label": { zh: "标签", en: "Tags" } })}>
+          {entry.data.tags.map((tag) => (
+            <li><a href={`/archive/?tag=${encodeURIComponent(tag)}`}>{tag}</a></li>
+          ))}
+        </ul>
+      )}
     </header>
     <div class="article-reading-grid">
-      <div class="prose" data-pagefind-body>
+      <div class="prose">
         <slot />
       </div>
       <TableOfContents headings={headings} />
     </div>
-    <slot name="after" />
+    {Astro.slots.has("after") && (
+      <div data-pagefind-ignore="all">
+        <slot name="after" />
+      </div>
+    )}
     <RelatedContent entries={related} />
   </article>
 </BaseLayout>
@@ -56,23 +66,30 @@ const statusLabels = { seedling: { zh: "萌芽", en: "Seedling" }, growing: { zh
   import { setUiMessage, setUiAttribute } from "../lib/ui-language";
 
   document.querySelectorAll<HTMLElement>(".prose pre").forEach((block) => {
-    if (block.querySelector(".code-copy")) return;
+    if (block.parentElement?.classList.contains("code-block")) return;
+    const wrapper = document.createElement("div");
+    wrapper.className = "code-block";
+    block.parentNode?.insertBefore(wrapper, block);
+    wrapper.append(block);
+
     const button = document.createElement("button");
     button.type = "button";
     button.className = "code-copy";
     setUiMessage(button, "复制", "Copy");
     setUiAttribute(button, "aria-label", "复制代码", "Copy code");
+    let resetTimer = 0;
     button.addEventListener("click", async () => {
-      const code = block.querySelector("code")?.textContent ?? "";
+      const code = block.querySelector("code")?.textContent ?? block.textContent ?? "";
       try {
         await navigator.clipboard.writeText(code);
         setUiMessage(button, "已复制", "Copied");
       } catch {
         setUiMessage(button, "请选中代码复制", "Select to copy");
       }
-      window.setTimeout(() => setUiMessage(button, "复制", "Copy"), 1800);
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => setUiMessage(button, "复制", "Copy"), 1800);
     });
-    block.append(button);
+    wrapper.append(button);
   });
 
   // One delegated handler for every inline note: real text in the card is

@@ -1,10 +1,11 @@
 ---
 import { getEntry, render } from "astro:content";
 import ArticleLayout from "../../../../layouts/ArticleLayout.astro";
-import { getPublishedProjects, resolveRelated } from "../../../../lib/content";
+import { getPublishedCourses, getPublishedProjects, resolveRelated } from "../../../../lib/content";
 
 export async function getStaticPaths() {
-  const entries = await getPublishedProjects();
+  const publishedCourseIds = new Set((await getPublishedCourses()).map((course) => course.id));
+  const entries = (await getPublishedProjects()).filter((entry) => publishedCourseIds.has(entry.data.course.id));
   return entries.map((entry) => ({ params: { course: entry.data.course.id, slug: entry.id }, props: { entry } }));
 }
 const { entry } = Astro.props;

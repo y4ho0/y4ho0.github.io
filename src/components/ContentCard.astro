@@ -6,9 +6,11 @@ import { collectionLabel, entryRoute } from "../lib/content-routing";
 
 interface Props {
   entry: AnyContentEntry;
+  headingLevel?: "h2" | "h3";
 }
 
-const { entry } = Astro.props;
+const { entry, headingLevel = "h2" } = Astro.props;
+const Heading = headingLevel;
 const collectionZh = { courses: "课程", notes: "笔记", labs: "实验", projects: "项目", essays: "随笔" };
 const statusLabels = { seedling: { zh: "萌芽", en: "Seedling" }, growing: { zh: "成长", en: "Growing" }, evergreen: { zh: "常青", en: "Evergreen" } };
 ---
@@ -18,11 +20,13 @@ const statusLabels = { seedling: { zh: "萌芽", en: "Seedling" }, growing: { zh
     <span><UiText zh={collectionZh[entry.collection]} en={collectionLabel(entry.collection)} /></span>
     <span><UiText {...statusLabels[entry.data.status]} /></span>
   </div>
-  <h2><a href={entryRoute(entry)}>{entry.data.title}</a></h2>
+  <Heading><a href={entryRoute(entry)}>{entry.data.title}</a></Heading>
   <p>{entry.data.description}</p>
   {entry.data.tags.length > 0 && (
     <ul class="tag-list" {...uiAttrs({ "aria-label": { zh: "标签", en: "Tags" } })}>
-      {entry.data.tags.map((tag) => <li>{tag}</li>)}
+      {entry.data.tags.map((tag) => (
+        <li><a href={`/archive/?tag=${encodeURIComponent(tag)}`}>{tag}</a></li>
+      ))}
     </ul>
   )}
 </article>

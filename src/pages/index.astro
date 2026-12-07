@@ -8,10 +8,20 @@ import DailyQuote from "../components/DailyQuote.astro";
 import DuckMark from "../components/DuckMark.astro";
 import GlobeEarth from "../components/GlobeEarth.astro";
 import HomeCanvas from "../components/HomeCanvas.astro";
-import { byUpdatedDate, getPostLocationFrequencies, getPublishedCourses, getPublishedLabs } from "../lib/content";
+import {
+  byUpdatedDate,
+  getPostLocationFrequencies,
+  getPublishedCourses,
+  getPublishedEssays,
+  getPublishedLabs,
+  getPublishedNotes,
+} from "../lib/content";
 
+const notes = byUpdatedDate((await getPublishedNotes()).filter((entry) => !entry.data.course)).slice(0, 3);
+const essays = byUpdatedDate(await getPublishedEssays()).slice(0, 3);
 const courses = byUpdatedDate(await getPublishedCourses()).slice(0, 3);
 const labs = byUpdatedDate(await getPublishedLabs()).slice(0, 3);
+const hasPublicContent = notes.length > 0 || essays.length > 0 || courses.length > 0 || labs.length > 0;
 const postLocations = await getPostLocationFrequencies();
 const locatedPostCount = postLocations.reduce((total, location) => total + location.count, 0);
 ---
@@ -45,9 +55,11 @@ const locatedPostCount = postLocations.reduce((total, location) => total + locat
     </figure>
   </section>
   <div class="home-sections site-shell">
-    {courses.length > 0 && <section class="home-section" aria-labelledby="home-courses"><header><p class="eyebrow"><UiText zh="路径" en="Paths" /></p><h2 id="home-courses"><UiText zh="课程" en="Courses" /></h2><a href="/courses/"><UiText zh="查看全部" en="View all" /></a></header><div class="content-grid">{courses.map((entry) => <ContentCard entry={entry} />)}</div></section>}
-    {labs.length > 0 && <section class="home-section" aria-labelledby="home-labs"><header><p class="eyebrow"><UiText zh="实践" en="Practice" /></p><h2 id="home-labs"><UiText zh="实验" en="Labs" /></h2><a href="/labs/"><UiText zh="查看全部" en="View all" /></a></header><div class="content-grid">{labs.map((entry) => <ContentCard entry={entry} />)}</div></section>}
-    {courses.length === 0 && labs.length === 0 && <section class="home-empty" aria-labelledby="home-empty-title"><DuckMark size="medium" /><div><p class="eyebrow"><UiText zh="此刻" en="Current state" /></p><h2 id="home-empty-title"><UiText zh="没东西就是在偷懒。" en="Nothing here? I've been slacking." /></h2><p><UiText zh="有了真实内容，公开的课程与实验就会出现在这里。" en="Public course and lab cards will appear here when real material exists." /></p></div></section>}
+    {notes.length > 0 && <section class="home-section" aria-labelledby="home-notes"><header><p class="eyebrow"><UiText zh="花园" en="Garden" /></p><h2 id="home-notes"><UiText zh="笔记" en="Notes" /></h2><a href="/garden/"><UiText zh="查看全部" en="View all" /></a></header><div class="content-grid">{notes.map((entry) => <ContentCard entry={entry} headingLevel="h3" />)}</div></section>}
+    {essays.length > 0 && <section class="home-section" aria-labelledby="home-essays"><header><p class="eyebrow"><UiText zh="写作" en="Writing" /></p><h2 id="home-essays"><UiText zh="随笔" en="Essays" /></h2><a href="/essays/"><UiText zh="查看全部" en="View all" /></a></header><div class="content-grid">{essays.map((entry) => <ContentCard entry={entry} headingLevel="h3" />)}</div></section>}
+    {courses.length > 0 && <section class="home-section" aria-labelledby="home-courses"><header><p class="eyebrow"><UiText zh="路径" en="Paths" /></p><h2 id="home-courses"><UiText zh="课程" en="Courses" /></h2><a href="/courses/"><UiText zh="查看全部" en="View all" /></a></header><div class="content-grid">{courses.map((entry) => <ContentCard entry={entry} headingLevel="h3" />)}</div></section>}
+    {labs.length > 0 && <section class="home-section" aria-labelledby="home-labs"><header><p class="eyebrow"><UiText zh="实践" en="Practice" /></p><h2 id="home-labs"><UiText zh="实验" en="Labs" /></h2><a href="/labs/"><UiText zh="查看全部" en="View all" /></a></header><div class="content-grid">{labs.map((entry) => <ContentCard entry={entry} headingLevel="h3" />)}</div></section>}
+    {!hasPublicContent && <section class="home-empty" aria-labelledby="home-empty-title"><DuckMark size="medium" /><div><p class="eyebrow"><UiText zh="此刻" en="Current state" /></p><h2 id="home-empty-title"><UiText zh="没东西就是在偷懒。" en="Nothing here? I've been slacking." /></h2><p><UiText zh="有了真实内容，公开的笔记、随笔、课程与实验就会出现在这里。" en="Public notes, essays, courses, and labs will appear here when real material exists." /></p></div></section>}
   </div>
   <AmbientClickEffects />
 </BaseLayout>

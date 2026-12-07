@@ -50,6 +50,7 @@
   ] as const;
 
   type ShapeKind = typeof shapeKinds[number];
+  const shapeIndexMap = new Map<ShapeKind, number>(shapeKinds.map((kind, index) => [kind, index]));
 
   const shapeLabels: Record<ShapeKind, string> = {
     atom: "ATOM",
@@ -117,14 +118,29 @@
 
   let frame = 0;
   let running = false;
+  let inViewport = true;
   let width = 0;
   let height = 0;
   let deviceScale = 1;
   let lastPaint = 0;
   let paintedFrames = 0;
+  let lastFormedObjects = "";
+  let lastCurrentObjects = "";
   let startedAt = performance.now();
   let pointerStrength = 0;
   let strokeSequence = 0;
+  let cachedColors: [string, string, string] = ["#71806a", "#6f7f91", "#81758c"];
+  let cachedBodyFont = "serif";
+
+  function refreshThemeStyles() {
+    const styles = getComputedStyle(document.documentElement);
+    cachedColors = [
+      styles.getPropertyValue("--canvas-color-a").trim() || "#71806a",
+      styles.getPropertyValue("--canvas-color-b").trim() || "#6f7f91",
+      styles.getPropertyValue("--canvas-color-c").trim() || "#81758c",
+    ];
+    cachedBodyFont = styles.getPropertyValue("--font-body").trim() || "serif";
+  }
   const pointer = { x: 0, y: 0, active: false };
   const pointerRepulsionRadius = 92;
   const pointerRepulsionDistance = 20;
@@ -602,7 +618,7 @@
     const seed = seeded(
       pointIndex * 41
       + point.strokeId * 23
-      + shapeKinds.indexOf(kind) * 97
+      + (shapeIndexMap.get(kind) ?? 0) * 97
       + point.role * 17
       + 0.23,
     );
@@ -1204,15 +1220,19 @@
     if (!canvas || !context) return;
     context.clearRect(0, 0, width, height);
     pointerStrength += ((pointer.active ? 1 : 0) - pointerStrength) * 0.07;
-    const styles = getComputedStyle(document.documentElement);
-    const colors = [
-      styles.getPropertyValue("--canvas-color-a").trim() || "#71806a",
-      styles.getPropertyValue("--canvas-color-b").trim() || "#6f7f91",
-      styles.getPropertyValue("--canvas-color-c").trim() || "#81758c",
-    ];
+    const colors = cachedColors;
+    const compact = narrowScreen.matches;
+    const particleFont = `600 ${compact ? 11.2 : 12}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    const labelFont = `400 ${compact ? 10 : 11}px ${cachedBodyFont}`;
+    const labelSpacing = compact ? "0.06em" : "0.08em";
+    const repulsionRadius = compact ? pointerRepulsionRadius * 0.82 : pointerRepulsionRadius;
+    const enablePointer = pointerStrength > 0.001 && finePointer.matches && !reducedMotion.matches;
     let formedObjects = 0;
     const currentObjects: ShapeKind[] = [];
     const modelPositionSamples: string[] = [];
+
+    context.textAlign = "center";
+    context.textBaseline = "middle";
 
     clouds.forEach((cloud, cloudIndex) => {
       const elapsed = reducedMotion.matches ? Number.POSITIVE_INFINITY : time - startedAt - cloud.delay;
@@ -1227,16 +1247,21 @@
       const drift = cloudOffset(cloud, time);
       const fromTargets = cloud.targets[state.from];
       const toTargets = cloud.targets[state.to];
+      const cosine = Math.cos(drift.angle);
+      const sine = Math.sin(drift.angle);
+      const activeKind = state.progress > 0.5 ? state.to : state.from;
+      const activeKindOffset = (shapeIndexMap.get(activeKind) ?? 0) * 73;
       if (!state.forming) formedObjects += 1;
-      currentObjects.push(state.progress > 0.5 ? state.to : state.from);
+      currentObjects.push(activeKind);
+
+      context.font = particleFont;
+      context.letterSpacing = "0px";
 
       for (let particleIndex = 0; particleIndex < particleCount; particleIndex += 1) {
         const fromTarget = fromTargets[particleIndex];
         const toTarget = toTargets[particleIndex];
         const localX = fromTarget.x + (toTarget.x - fromTarget.x) * state.progress;
         const localY = fromTarget.y + (toTarget.y - fromTarget.y) * state.progress;
-        const cosine = Math.cos(drift.angle);
-        const sine = Math.sin(drift.angle);
         const targetX = centerX + (localX * cosine - localY * sine) * cloud.size + drift.x;
         const targetY = centerY + (localX * sine + localY * cosine) * cloud.size + drift.y;
         const seed = seeded(particleIndex * 43 + cloudIndex * 101 + 0.7);
@@ -1246,19 +1271,18 @@
         const startY = centerY + Math.sin(angle) * scatterRadius * 0.76;
         let x = startX + (targetX - startX) * formationProgress;
         let y = startY + (targetY - startY) * formationProgress;
-        if (pointerStrength > 0.001 && finePointer.matches && !reducedMotion.matches) {
+        if (enablePointer) {
           let deltaX = x - pointer.x;
           let deltaY = y - pointer.y;
           let distance = Math.hypot(deltaX, deltaY);
-          const radius = narrowScreen.matches ? pointerRepulsionRadius * 0.82 : pointerRepulsionRadius;
-          if (distance < radius) {
+          if (distance < repulsionRadius) {
             if (distance < 0.5) {
               const escapeAngle = seeded(particleIndex * 59 + cloudIndex * 137) * Math.PI * 2;
               deltaX = Math.cos(escapeAngle);
               deltaY = Math.sin(escapeAngle);
               distance = 1;
             }
-            const proximity = 1 - distance / radius;
+            const proximity = 1 - distance / repulsionRadius;
             const force = proximity * proximity * pointerRepulsionDistance * pointerStrength;
             x += (deltaX / distance) * force;
             y += (deltaY / distance) * force;
@@ -1268,7 +1292,6 @@
         const glyphStep = reducedMotion.matches ? 0 : Math.floor(Math.max(0, elapsed) / cadence);
         const ambientGlyph = ambientGlyphs[(Math.floor(seed * ambientGlyphs.length) + glyphStep) % ambientGlyphs.length];
         const activeTarget = state.progress > 0.5 ? toTarget : fromTarget;
-        const activeKind = state.progress > 0.5 ? state.to : state.from;
         const stableEntityGlyph = activeTarget.glyph;
         const role = activeTarget.role;
         const structureStrength = state.forming
@@ -1281,7 +1304,7 @@
         const mixSeed = seeded(
           particleIndex * 29
           + cloudIndex * 131
-          + shapeKinds.indexOf(activeKind) * 73
+          + activeKindOffset
           + 0.37,
         );
         const useShiftingGlyph = !stableAnchor && mixSeed < shiftingGlyphRatio;
@@ -1294,32 +1317,24 @@
           ? role ? 0.58 : 0.68
           : role ? 0.68 : 0.78;
 
-        context.save();
         context.globalAlpha = (settledAlpha * formationAlpha * morphDip) + breath;
         context.fillStyle = colors[(cloud.color + role) % colors.length];
-        context.font = `600 ${narrowScreen.matches ? 11.2 : 12}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        context.textAlign = "center";
-        context.textBaseline = "middle";
         context.fillText(glyph, x, y);
-        context.restore();
       }
 
-      const labelKind = state.progress > 0.5 ? state.to : state.from;
       const labelVisibility = state.forming
         ? Math.max(0, (state.progress - 0.72) / 0.28)
         : state.morphing
           ? Math.min(1, Math.abs(state.progress - 0.5) * 2.5)
           : 1;
-      context.save();
       context.globalAlpha = 0.48 * labelVisibility;
       context.fillStyle = colors[cloud.color % colors.length];
-      context.font = `400 ${narrowScreen.matches ? 10 : 11}px ${styles.getPropertyValue("--font-body").trim()}`;
-      context.letterSpacing = narrowScreen.matches ? "0.06em" : "0.08em";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText(shapeLabels[labelKind], centerX + drift.x, centerY + cloud.size * 0.62 + drift.y);
-      context.restore();
+      context.font = labelFont;
+      context.letterSpacing = labelSpacing;
+      context.fillText(shapeLabels[activeKind], centerX + drift.x, centerY + cloud.size * 0.62 + drift.y);
     });
+
+    context.globalAlpha = 1;
 
     // Initial scatter, morphing and pointer repulsion can exceed a model's
     // planned outline. Leave a transparent reading area in every painted frame.
@@ -1328,8 +1343,16 @@
         zone.width + readingPadding * 2, zone.height + readingPadding * 2);
     }
 
-    canvas.dataset.formedObjects = String(formedObjects);
-    canvas.dataset.currentObjects = currentObjects.join(",");
+    const nextFormed = String(formedObjects);
+    if (nextFormed !== lastFormedObjects) {
+      lastFormedObjects = nextFormed;
+      canvas.dataset.formedObjects = nextFormed;
+    }
+    const nextCurrent = currentObjects.join(",");
+    if (nextCurrent !== lastCurrentObjects) {
+      lastCurrentObjects = nextCurrent;
+      canvas.dataset.currentObjects = nextCurrent;
+    }
     paintedFrames += 1;
     if (paintedFrames % 60 === 0) {
       canvas.dataset.canvasFrame = String(paintedFrames);
@@ -1352,11 +1375,12 @@
   function stop(state = "paused") {
     running = false;
     window.cancelAnimationFrame(frame);
+    frame = 0;
     if (canvas) canvas.dataset.canvasState = state;
   }
 
   function start() {
-    if (running || document.hidden || !context) return;
+    if (running || document.hidden || !inViewport || !context) return;
     if (reducedMotion.matches) {
       if (canvas) canvas.dataset.canvasState = "static";
       draw(performance.now());
@@ -1368,9 +1392,19 @@
   }
 
   if (canvas && context) {
+    refreshThemeStyles();
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     hero?.querySelectorAll(".hero__inner,.daily-quote__text,.hero__intro,.hero__link").forEach(element => observer.observe(element));
+    if (typeof window.IntersectionObserver === "function") {
+      new IntersectionObserver((entries) => {
+        const nextInViewport = Boolean(entries[0]?.isIntersecting);
+        if (nextInViewport === inViewport) return;
+        inViewport = nextInViewport;
+        if (inViewport) start();
+        else if (!reducedMotion.matches) stop("paused");
+      }, { rootMargin: "80px 0px" }).observe(canvas);
+    }
     document.addEventListener("garden-languagechange", resize);
     void document.fonts.ready.then(resize);
     document.fonts.addEventListener("loadingdone", resize);
@@ -1398,7 +1432,10 @@
     hero?.addEventListener("pointerleave", () => {
       pointer.active = false;
     });
-    new MutationObserver(() => draw(performance.now())).observe(document.documentElement, {
+    new MutationObserver(() => {
+      refreshThemeStyles();
+      draw(performance.now());
+    }).observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
     });
